@@ -31,7 +31,7 @@ const AuthCallbackPage: React.FC = () => {
         if (result.refreshToken) {
           setRefreshToken(result.refreshToken);
         }
-        navigate('/gateway', { replace: true });
+        window.location.replace('/gateway');
       } catch (exchangeError) {
         setError((exchangeError as Error).message);
       }
