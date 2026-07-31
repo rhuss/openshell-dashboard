@@ -436,6 +436,7 @@ ensure_podman_network() {
     info "Podman network '$PODMAN_NETWORK' created"
 }
 
+
 generate_gateway_config() {
     mkdir -p "$STATE_DIR"
     local podman_socket
@@ -704,6 +705,7 @@ cmd_stop() {
     # Clean up stale state files (preserve PKI, DB, and env config)
     rm -f "$GATEWAY_PID_FILE" "$GATEWAY_LOG_FILE" "$GATEWAY_CONFIG_FILE"
     info "State files cleaned"
+
 
     echo ""
 }
