@@ -120,3 +120,28 @@ The SDK's fake client (`openshell/v1/fake/`) enables handler unit tests without 
 - JSON serialization: the SDK uses its own Go struct types with `json` tags. Need to verify the JSON output matches what the frontend expects (field names, casing, nested structure). If not, response DTOs in `internal/models/` may need updating.
 - `ExecSandboxInteractive` (bidi streaming): the dashboard has a WebSocket terminal handler that uses this. The SDK has `Exec().Interactive()`. Need to check compatibility with the terminal handler's WebSocket bridging.
 - Should `Makefile` targets change? `make proto` becomes unnecessary. `make dev` and `make build` should work without proto generation.
+
+---
+
+## Revisit: 2026-07-31
+
+### Updated Problem Framing
+
+All 4 SDK prerequisites are now complete:
+
+1. **Proto sync** (brainstorm #025): done, protos synced from upstream post-PR #2445
+2. **Workspace scoping** (brainstorm #026): done, all sub-clients accept workspace parameter
+3. **Workspace CRUD + GatewayInfo + GetCurrentUser** (brainstorm #027): done, new sub-clients added
+4. **Inference client** (brainstorm #028): done, 3 user-facing RPCs wrapped
+
+The local dev environment (`scripts/dev-env.sh`) with Keycloak + TLS + gateway is also working, providing a real test environment for the migration.
+
+### Updated Decision
+
+Original decision (Approach A: full swap) confirmed. No changes to the approach. Ready for implementation via `/speckit-spex-ship`.
+
+### Open Threads
+
+- The `GATEWAY_CA_CERT` env var added in the dev-env feature needs to be preserved through the migration (the SDK client must also support custom CA certs)
+- The `scripts/dev-env.sh` script references the gateway binary path; after SDK migration it should still work since we only change the BFF, not the gateway
+- Frontend TypeScript types may need updating if SDK domain types serialize differently from proto types
