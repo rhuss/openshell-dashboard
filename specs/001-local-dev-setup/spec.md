@@ -72,23 +72,23 @@ A developer pulls new changes in the upstream OpenShell repo and wants to rebuil
 
 ### Edge Cases
 
-- What happens when the Podman socket is not available (macOS without `podman machine start`)?
-- What happens when the OpenShell source directory (`OPENSHELL_DIR`) does not exist or has no Cargo.toml?
-- What happens when port 8180 or 17670 is already in use by another process?
-- What happens when the Rust toolchain is not installed?
-- What happens when Keycloak fails to start within the health check timeout?
-- What happens when the gateway binary fails to build (compilation error)?
+- **Podman socket unavailable** (macOS without `podman machine start`): Script prints an error naming the missing socket, suggests `podman machine start`, and exits with code 1 before starting any component.
+- **OpenShell source directory missing** (`OPENSHELL_DIR` does not exist or has no `Cargo.toml`): Script prints the expected path and exits with code 1. Does not attempt partial startup.
+- **Port conflict** (8180 or 17670 already in use): Script detects the conflict with `lsof`/`ss`, prints which port is occupied and by which process, and exits with code 1.
+- **Rust toolchain not installed** (`cargo` not on PATH): Script prints an error with a link to rustup.rs and exits with code 1.
+- **Keycloak health check timeout** (container started but health endpoint not responding within 60 seconds): Script prints the last container logs (tail 20), stops the container, and exits with code 1.
+- **Gateway build failure** (compilation error from `cargo build`): Script prints the compiler output, does not start the gateway process, and exits with code 1. Keycloak is left running so the developer can fix and re-run.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
 - **FR-001**: System MUST provide a `scripts/dev-env.sh` script with `start`, `stop`, `status`, and `rebuild-gateway` subcommands
-- **FR-002**: The `start` subcommand MUST start Keycloak as a Podman container named `openshell-keycloak` on port 8180, using the upstream realm configuration from the OpenShell repo
-- **FR-003**: The `start` subcommand MUST generate self-signed TLS certificates (CA, server cert with SAN localhost/127.0.0.1, client cert) into `scripts/.pki/` if they do not already exist
-- **FR-004**: The `start` subcommand MUST build the OpenShell gateway binary from source using `cargo build` and start it as a background process with OIDC mode, TLS, and Podman compute driver
-- **FR-005**: The `start` subcommand MUST register an `openshell-dashboard` OIDC client in Keycloak (public SPA client with redirect URIs for localhost:3000) via the Keycloak admin API
-- **FR-006**: The `start` subcommand MUST create a "default" workspace in the gateway after it becomes healthy
+- **FR-002**: The `start` subcommand MUST start Keycloak as a Podman container named `openshell-keycloak` on port 8180, using the upstream realm configuration at `deploy/keycloak/realm-export.json` in the OpenShell repo
+- **FR-003**: The `start` subcommand MUST generate self-signed TLS certificates (CA, server cert with SAN localhost/127.0.0.1, client cert) into `scripts/.pki/` if they do not already exist. Certificates are valid for 365 days.
+- **FR-004**: The `start` subcommand MUST build the OpenShell gateway binary from source using `cargo build` and start it as a background process with OIDC mode, TLS, and Podman compute driver. On macOS the script MUST pass the Podman machine socket path (typically `$HOME/.local/share/containers/podman/machine/podman.sock`) to the gateway's compute driver configuration.
+- **FR-005**: The `start` subcommand MUST register an `openshell-dashboard` OIDC client in Keycloak (public SPA client with redirect URIs `http://localhost:3000/*` and post-logout redirect `http://localhost:3000`) via the Keycloak admin API
+- **FR-006**: The `start` subcommand MUST create a "default" workspace in the gateway (via the `CreateWorkspace` RPC) after it becomes healthy
 - **FR-007**: The `start` subcommand MUST print the environment variables needed for `make dev` (OPENSHELL_GATEWAY_URL, OIDC_ISSUER, OIDC_CLIENT_ID, GATEWAY_CA_CERT)
 - **FR-008**: The `start` subcommand MUST be idempotent (running it when components are already running reports status without restarting)
 - **FR-009**: The `stop` subcommand MUST stop the Keycloak container and terminate the gateway process
@@ -115,12 +115,28 @@ A developer pulls new changes in the upstream OpenShell repo and wants to rebuil
 - **SC-004**: The `stop` command cleanly shuts down all components within 30 seconds
 - **SC-005**: Running `start` twice in a row does not produce errors or duplicate containers/processes
 
+## Clarifications
+
+### Session 2026-07-31
+
+- Q: How long should the self-signed TLS certificates be valid? → A: 365 days for CA, server, and client certificates. Standard for dev environments; regenerate by deleting `scripts/.pki/` and re-running `start`.
+- Q: How should the Keycloak dashboard client be registered? → A: Via the Keycloak Admin REST API (`POST /admin/realms/openshell/clients`) using the dev instance admin credentials (`admin/admin`). The script obtains an admin token first, then creates the client if it does not already exist (idempotent check via `GET /admin/realms/openshell/clients?clientId=openshell-dashboard`).
+
+## Out of Scope
+
+- CI/CD pipeline integration (this spec covers local development only)
+- Production-grade TLS certificate management
+- Multi-gateway or multi-Keycloak setups
+- Frontend OIDC auth code (assumed already functional)
+- Automated testing of the dev-env script itself (manual verification via acceptance scenarios)
+- Docker support (Podman only, per project conventions)
+
 ## Assumptions
 
 - Developer has Podman installed and running (on macOS, `podman machine` is started)
 - Developer has the Rust toolchain installed (for building the gateway from source)
 - Developer has the upstream OpenShell repo cloned at `~/Work/projects/openshell` (configurable via `OPENSHELL_DIR` env var)
-- The upstream OpenShell repo includes PR #2445 (workspace RBAC) merged
+- The upstream OpenShell repo includes PR #2445 (workspace RBAC) merged. The `start` script MUST verify that the `CreateWorkspace` RPC is available (gateway returns a valid response) as a prerequisite check; if not, it prints a warning that workspace RBAC support may be missing.
 - Ports 8180, 17670, and 17671 are available on the developer's machine
 - The developer has `openssl` available for PKI generation
 - The dashboard frontend's OIDC integration is already functional (this spec covers the infrastructure, not the frontend auth code)
