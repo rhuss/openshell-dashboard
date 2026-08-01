@@ -5,6 +5,7 @@ go 1.25.1
 require (
 	github.com/coreos/go-oidc/v3 v3.20.0
 	github.com/go-chi/chi/v5 v5.3.1
+	github.com/gorilla/websocket v1.5.3
 	github.com/rhuss/openshell-sdk-go v0.3.1
 	google.golang.org/grpc v1.82.1
 )

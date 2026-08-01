@@ -27,6 +27,14 @@ func envOr(key, fallback string) string {
 	return fallback
 }
 
+func parseDurationOr(s string, fallback time.Duration) time.Duration {
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		return fallback
+	}
+	return d
+}
+
 func main() {
 	var (
 		port         = flag.String("port", envOr("PORT", "8080"), "listen port (env PORT)")
@@ -36,7 +44,8 @@ func main() {
 		oidcClientID = flag.String("oidc-client-id", envOr("OIDC_CLIENT_ID", ""), "OIDC client ID (env OIDC_CLIENT_ID)")
 		staticDir    = flag.String("static-dir", envOr("STATIC_DIR", ""), "frontend static assets directory (env STATIC_DIR)")
 		authDisabled = flag.Bool("auth-disabled", envOr("AUTH_DISABLED", "false") == "true", "skip OIDC validation — dev only (env AUTH_DISABLED)")
-		origins      = flag.String("allowed-origins", envOr("ALLOWED_ORIGINS", "http://localhost:3000"), "comma-separated CORS origins (env ALLOWED_ORIGINS)")
+		origins             = flag.String("allowed-origins", envOr("ALLOWED_ORIGINS", "http://localhost:3000"), "comma-separated CORS origins (env ALLOWED_ORIGINS)")
+		terminalIdleTimeout = flag.Duration("terminal-idle-timeout", parseDurationOr(envOr("TERMINAL_IDLE_TIMEOUT", "30m"), 30*time.Minute), "terminal session idle timeout (env TERMINAL_IDLE_TIMEOUT)")
 	)
 	flag.Parse()
 
@@ -90,7 +99,7 @@ func main() {
 	}
 	defer sdkClient.Close()
 
-	app := api.NewApp(sdkClient, authMiddleware, *staticDir, strings.Split(*origins, ","))
+	app := api.NewApp(sdkClient, authMiddleware, *staticDir, strings.Split(*origins, ","), *terminalIdleTimeout)
 
 	addr := ":" + *port
 	slog.Info("openshell-dashboard BFF listening",
