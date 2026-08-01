@@ -59,9 +59,7 @@ func (app *App) Routes() http.Handler {
 		r.Get("/healthz", app.GetHealthz)
 
 		// Terminal uses ticket-based auth (not bearer tokens), so it sits outside the auth middleware group.
-		r.Route("/workspaces/{workspace}/sandboxes/{name}", func(r chi.Router) {
-			r.Get("/terminal", app.Terminal)
-		})
+		r.Get("/workspaces/{workspace}/sandboxes/{name}/terminal", app.Terminal)
 
 		r.Group(func(r chi.Router) {
 			r.Use(app.auth.Handler)
