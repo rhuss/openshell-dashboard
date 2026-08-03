@@ -33,9 +33,11 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({ workspace, sand
     setExitCode(null);
 
     const terminal = new Terminal({
-      cursorBlink: true,
+      cursorBlink: false,
       fontSize: 14,
-      fontFamily: 'var(--pf-t--global--font--family--mono)',
+      lineHeight: 1.35,
+      letterSpacing: 0,
+      fontFamily: "'JetBrains Mono', var(--pf-t--global--font--family--mono)",
       theme: {
         background: '#1e1e1e',
         foreground: '#d4d4d4',
