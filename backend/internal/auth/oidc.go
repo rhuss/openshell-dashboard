@@ -144,3 +144,13 @@ func ClaimsFromContext(ctx context.Context) *Claims {
 	claims, _ := ctx.Value(claimsContextKey).(*Claims)
 	return claims
 }
+
+// WithToken stores a raw bearer token on the context (for use outside the middleware path).
+func WithToken(ctx context.Context, token string) context.Context {
+	return context.WithValue(ctx, tokenContextKey, token)
+}
+
+// WithClaims stores parsed claims on the context (for use outside the middleware path).
+func WithClaims(ctx context.Context, claims *Claims) context.Context {
+	return context.WithValue(ctx, claimsContextKey, claims)
+}

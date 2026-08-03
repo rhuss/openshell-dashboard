@@ -2,10 +2,12 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
@@ -22,15 +24,21 @@ type App struct {
 	staticDir string
 	// allowedOrigins for CORS, e.g. the webpack dev server origin.
 	allowedOrigins []string
+	// terminalIdleTimeout is how long a terminal session can be idle before auto-disconnect.
+	terminalIdleTimeout time.Duration
+	// tickets stores short-lived, single-use WebSocket auth tickets.
+	tickets *ticketStore
 }
 
 // NewApp builds the application.
-func NewApp(client openshell.ClientInterface, authMiddleware *auth.Middleware, staticDir string, allowedOrigins []string) *App {
+func NewApp(client openshell.ClientInterface, authMiddleware *auth.Middleware, staticDir string, allowedOrigins []string, terminalIdleTimeout time.Duration) *App {
 	return &App{
-		client:         client,
-		auth:           authMiddleware,
-		staticDir:      staticDir,
-		allowedOrigins: allowedOrigins,
+		client:              client,
+		auth:                authMiddleware,
+		staticDir:           staticDir,
+		allowedOrigins:      allowedOrigins,
+		terminalIdleTimeout: terminalIdleTimeout,
+		tickets:             newTicketStore(context.Background()),
 	}
 }
 
@@ -50,9 +58,13 @@ func (app *App) Routes() http.Handler {
 		// BFF liveness (does not call the gateway).
 		r.Get("/healthz", app.GetHealthz)
 
+		// Terminal uses ticket-based auth (not bearer tokens), so it sits outside the auth middleware group.
+		r.Get("/workspaces/{workspace}/sandboxes/{name}/terminal", app.Terminal)
+
 		r.Group(func(r chi.Router) {
 			r.Use(app.auth.Handler)
 
+			r.Post("/auth/ws-ticket", app.IssueTicket)
 			r.Get("/auth/userinfo", app.GetUserInfo)
 			r.Get("/auth/whoami", app.GetWhoAmI)
 			r.Get("/gateway", app.GetGateway)
